@@ -22,6 +22,7 @@ from inputs import canonical, check_id, norm, read_run, sha
 from paths import local_path
 from publication import publish_no_replace
 from runtime import require_runtime
+from image_evidence import verify_manifest
 
 
 def link_signature(c):
@@ -192,6 +193,10 @@ def navigation_results(w,links,disabled):
 
 def evidence_label(check):
     n = check['detail_count']
+    if check.get('image_evidence'):
+        e=check['image_evidence']
+        return (f"{n} reference rows in verified evidence; {e['displayed_rows']} preview rows displayed; "
+                f"{e['unique_assets']} unique assets; {e['affected_pages']} affected pages.")
     if check['status'] in {'-', 'NA', 'Human check'}:
         return f'Issue count unconfirmed; {n} detail row(s) supplied.'
     if check['status'] == '✔':
@@ -449,6 +454,9 @@ def build(manifest_path):
         for p,digest in [(run['template'],run['template_sha256']),(Path(run['manifest_path']),run['manifest_sha256']),(Path(run['profile_path']),run['profile_sha256'])]:
             if sha(p.read_bytes())!=digest:raise ValueError(f'configuration changed during build: {p}')
         report={'schema_version':1,'run_id':m['run_id'],'company':m['company'],'site_hosts':m['site_hosts'],'output_date':m['output_date'],'created_utc':datetime.now(timezone.utc).isoformat(),'output_sha256':sha(temp_path.read_bytes()),'template_sha256':run['template_sha256'],'manifest_sha256':run['manifest_sha256'],'profile_sha256':run['profile_sha256'],'sources':run['sources'],'missing_checks':missing,'checks':{i:{'status':c['status'],'raw_status':c['raw_status'],'recorded_detail_rows':c['detail_count'],'source_file':c['source_file'],'detail_target':locations[i]} for i,c in run['checks'].items()},'validated_internal_links':link_count,'validated_website_links':len(evidence_cells),'template_warnings':warnings,'input_warnings':run['warnings'],'native_excel_recalculation':'not performed'}
+        report['image_evidence']={i:c['image_evidence'] for i,c in run['checks'].items() if c.get('image_evidence')}
+        report['delivery_files']=sorted({output.name,sidecar.name} | {e['manifest'] for e in report['image_evidence'].values()} | {f for e in report['image_evidence'].values() for f in e['files']})
+        verify_image_evidence(run['folder'],report)
         report['navigation_links']=navigation_links
         report['schema_version']=2
         report['navigation_main_sheet']=main_name
@@ -478,6 +486,7 @@ def verify(path):
     path=local_path(path)
     report=json.loads(path.with_suffix('.validation.json').read_text(encoding='utf-8'))
     if sha(path.read_bytes())!=report['output_sha256']:raise ValueError('output hash changed since validation')
+    verify_image_evidence(path.parent,report)
     w=openpyxl.load_workbook(path,data_only=False)
     links=validate_links(w,warnings=[] if report.get('schema_version',1)>=2 else None)
     if report.get('schema_version',1)>=2:
@@ -495,3 +504,24 @@ def verify(path):
         validate_navigation(w,report.get('navigation_links',[]))
     w.close()
     return {'output':str(path),'sha256':report['output_sha256'],'checks':len(report['checks']),'internal_links':links,'website_links':report['validated_website_links'],'template_warning_count':len(report['template_warnings'])}
+
+
+def verify_image_evidence(folder, report):
+    from inputs import relative_file
+    manifests={}
+    for ident,e in report.get('image_evidence',{}).items():
+        p=relative_file(folder,e['manifest'])
+        if sha(p.read_bytes())!=e['sha256']:
+            raise ValueError('Image evidence manifest changed')
+        if e['manifest'] not in manifests:
+            manifests[e['manifest']]=verify_manifest(p)
+        m=manifests[e['manifest']]
+        c=m['checks'][ident]
+        if (m['run_id']!=report['run_id'] or m['site_name']!=report['company'] or
+                m['workbook']['sha256']!=e['workbook_sha256'] or
+                any(e[k]!=c[k] for k in ('reference_rows','displayed_rows','unique_assets','affected_pages')) or
+                report['checks'][ident]['recorded_detail_rows']!=c['reference_rows']):
+            raise ValueError('Image evidence validation record mismatch')
+        expected=[str((p.parent/part['file']).relative_to(Path(folder))) for part in c['parts']]
+        if e['files']!=expected:
+            raise ValueError('Image evidence delivery inventory mismatch')

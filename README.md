@@ -34,3 +34,7 @@ python -m unittest discover -s tests -v
 测试及真实样本使用本地文件，不需要服务账号。新增测试覆盖中文／空格路径、Mac 文件名 Unicode 规范化、相对路径分隔符、独立解释器和截图保留。GitHub Actions 配置了 Windows／macOS × Python 3.10／3.12 的同一测试集；是否通过以实际运行结果为准。
 
 样本中的客户数据、生成报告和 run manifest 不提交到仓库。模板原有 Summary 断引用、Google 导出公式和 heading/gid 链接会保留并单独记录，不能宣称整个工作簿无错误；原生 Excel 的重算／点击行为需另行验证。
+
+## Large image delivery
+
+See [image evidence contract](references/image-evidence.md). Compact previews retain complete verified evidence in independently readable ZIP attachments.

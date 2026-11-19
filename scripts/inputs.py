@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import openpyxl
 from paths import local_path, relative_input
 from runtime import require_runtime
+from image_evidence import MARKER, verify_manifest, literal
 
 ROOT = Path(__file__).resolve().parents[1]
 STATUS = {'√':'✔', '✔':'✔', 'X':'✖', '✖':'✖', 'NA':'NA', 'N/A':'NA', '-':'-', 'Human check':'Human check', 'Human Check':'Human check'}
@@ -347,6 +348,45 @@ def read_run(manifest_path):
                         if len(entries) > 1:
                             warnings.append(f'{src["file"]}/{ds.title}/{row[0].row}/{h}: multiple URLs preserved as wrapped text; Excel supports one native hyperlink per cell')
                 local[ident]['details'].append({'values':values,'source_sheet':ds.title,'source_row':row[0].row,'identity_fields':identity_fields,'validated_urls':validated_urls})
+        compact = {}
+        marked = {i for i,c in local.items() if MARKER in c['findings']}
+        if marked or src.get('image_evidence'):
+            if topic_name != 'images_audit' or not src.get('image_evidence'):
+                raise ValueError('Compact image report requires explicitly selected image_evidence manifest')
+            ep = relative_file(folder, src['image_evidence'])
+            def validate_evidence_row(ident, values):
+                for header in ('Source','Destination'):
+                    if not values.get(header):
+                        raise ValueError('Missing image evidence URL')
+                    url_entries(header,values[header],profile,topic,ident,hosts,asset_hosts)
+            em = verify_manifest(ep,p,validate_evidence_row)
+            if (em['site_name']!=m['company'] or em['audit_date']!=src['date'] or
+                    em['run_id']!=m['run_id'] or urlsplit(em['site_url']).hostname not in hosts):
+                raise ValueError('Image evidence run/site/date identity mismatch')
+            if set(em['checks'])!=marked:
+                raise ValueError('Compact image marker/manifest coverage mismatch')
+            for ident, record in em['checks'].items():
+                c=local[ident]
+                expected=[ident,c['source_check_name'],c['raw_status'],c['findings'],c['instruction']]
+                if record['checklist']!=expected or c['status']!='✖':
+                    raise ValueError('Compact image Checklist mismatch')
+                # XLSX text presentation has known header aliases; JSON retains original types.
+                projected=[]
+                for row in record['preview']:
+                    values=dict(zip(record['headers'],row))
+                    projected.append({canonical(h,profile,topic):literal(v) for h,v in values.items()})
+                actual=[{canonical(h,profile,topic):literal(v) for h,v in d['values'].items()} for d in c['details']]
+                def clean(v):
+                    return {k:x for k,x in v.items() if x!=''}
+                if list(map(clean,actual))!=list(map(clean,projected)):
+                    raise ValueError('Compact image workbook preview differs from complete evidence')
+                compact[ident]=record
+                c['image_evidence']={'manifest':src['image_evidence'],'sha256':sha(ep.read_bytes()),
+                                     'check':ident,'reference_rows':record['reference_rows'],
+                                     'displayed_rows':record['displayed_rows'],'unique_assets':record['unique_assets'],
+                                     'affected_pages':record['affected_pages'],'run_id':em['run_id'],
+                                     'workbook_sha256':em['workbook']['sha256'],
+                                     'files':[str((ep.parent/part['file']).relative_to(folder)) for part in record['parts']]}
         missing_details = set(ids)-observed_detail
         required_missing = {i for i in missing_details if not reader.get('optional_nonfailed_details') or local[i]['status']=='✖'}
         if required_missing:
@@ -355,13 +395,13 @@ def read_run(manifest_path):
             c['source_schema'] = schemas.get(ident, reader.get('schema', 'legacy'))
             c['detail_table_state'] = 'omitted by producer contract' if ident in missing_details else 'observed'
             count = len(c['details'])
-            c['detail_count'] = count
+            c['detail_count'] = compact[ident]['reference_rows'] if ident in compact else count
             if c['status']=='✔' and count:
                 raise ValueError(f'passed result with issue details: {ident}')
             if c['status']=='✖' and not count:
                 raise ValueError(f'failed result without issue detail evidence: {ident}')
             claims = re.findall(r'(\d+)\s+issue\s+row(?:\(s\)|s)?(?=\s|[.,;:]|$)',c['findings'],flags=re.I)
-            if claims and any(int(x)!=count for x in claims):
+            if claims and any(int(x)!=c['detail_count'] for x in claims):
                 raise ValueError(f'source issue row count mismatch: {ident}, details={count}, claims={claims}')
         if not identity_hosts:
             warnings.append(f'{src["file"]}: no structured URL records; site identity relies on declared company/run scope, not independently verified')

@@ -1,6 +1,6 @@
 ---
 name: onsite-report-consolidator
-description: Use when consolidating explicitly selected onsite audit Excel reports, including robots meta tags checks 12.1–12.3, into a supplied or bundled Checklist template with matching detail worksheets. Requires an explicit run manifest and local inputs; writes an XLSX and validation JSON in the selected run folder. Excludes running audits and GSC series 7; delegates final archival to the designated Google Drive Upload Agent.
+description: Use when consolidating explicitly selected onsite audit Excel reports, including robots meta tags checks 12.1–12.3 and compact image reports with explicitly selected evidence packages, into a supplied or bundled Checklist template with matching detail worksheets. Requires an explicit run manifest and local inputs; writes an XLSX and validation JSON in the selected run folder. Excludes running audits and GSC series 7; delegates final archival to the designated Google Drive Upload Agent.
 ---
 
 # Onsite Report Consolidator
@@ -173,3 +173,23 @@ its Git blob hash and XLSX readability, then set the manifest's template
 path explicitly. Do not write the downloaded file into a shared installation
 or change the workbook. Report a specific retrieval blocker if unavailable;
 never invent a replacement template or claim the missing asset is installed.
+
+## Large image evidence and complete delivery
+
+Apply this workflow to checks 20.1 and 20.2 within an authorized audit or consolidation.
+
+Default to full image detail in Excel. Switch an image check to compact presentation when its detail exceeds 50,000 rows or its workbook exceeds the configured delivery target. Use 8 MiB as the initial packaging target, not as a claimed platform upload limit. Record the effective settings and switching reason.
+
+In compact presentation, retain the existing detail-sheet names and columns. Show the first 1,000 original rows in deterministic source order, clearly identified in Checklist Findings as a preview. Preserve the original result, findings, instructions and limitations. Report total reference rows, unique assets, affected pages and displayed rows separately. A preview is not complete evidence and must never determine the audit result.
+
+Preserve every original image detail row, its order and duplicate occurrences in versioned UTF-8 JSONL evidence files. Package them as independently readable ZIP files within the delivery target; do not create raw byte fragments requiring manual concatenation. Include a manifest with check IDs, run/site identity, source hashes, filenames, row ranges, row counts and SHA-256 checksums. Preserve available alt/context evidence without inventing missing fields.
+
+The consolidator accepts compact image reports only with their explicitly selected matching evidence manifest and files. Validate identity, hashes, row coverage, counts and preview correspondence before importing results. Reject missing, conflicting or corrupted evidence. Never interpret preview row counts as total issue counts or silently omit section 20 because of file size.
+
+Keep Checklist-to-detail navigation internal. Put evidence filenames and preview limitations in Findings and record exact evidence references in the validation sidecar. Preserve existing template structure and navigation validation.
+
+Produce and verify the master, matching validation files and required evidence packages in the assigned task directory. Attach the complete selected delivery together and verify downloaded bytes. Use bounded retries for failures; do not infer an upload-size limit from HTTP 500 alone. Report delivery as pending if required files remain inaccessible. Follow current authorization and holds for archival.
+
+Existing explicit exclusions remain effective. Skill invocation alone does not authorize consolidation, reopening historical work or changing an audit conclusion.
+
+Read [image evidence contract](references/image-evidence.md) for configuration, selection and delivery.
