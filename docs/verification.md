@@ -38,3 +38,14 @@ Hosted verification for fix commit `44799ce` subsequently passed all four jobs: 
 ## SEO-318-C01 — robots meta tags compatibility (2026-11-05)
 
 Synthetic offline verification on macOS arm64, Python 3.14.5, openpyxl 3.1.5, Pillow 12.2.0: 88 tests executed, 87 passed, one native Windows-only test skipped. Includes the original pinned template and synthetic template, full 43-check mixed-date build/reopen/verify, conditional omitted/observed tables, per-failure evidence, malformed inputs, source-text preservation and English annotations. The existing 40 topic definitions are unchanged. CLI doctor, build/verify and skill frontmatter validation passed. No client inputs were used. No native Windows or Excel execution/recalculation was performed; no spreadsheet renderer was available for visual QA. Structural verification does not establish client acceptance. Original template limitations remain.
+
+## Navigation repair acceptance (2026-11-19)
+
+Controlled G/A1 links are generated after data placement. Missing-report G cells
+are disabled with Not checked. Expected navigation is derived independently of
+existing hyperlinks. Schema v2 sidecars record exact targets, results and scope;
+v1 verification remains supported. GSC and other out-of-scope template navigation
+are not certified. Regression tests cover omitted writers, wrong nonempty targets,
+stale formula/external/Google links, quoted names, missing reports, shared detail
+rows and incomplete sidecar coverage. Run the full suite before publishing.
+Native Excel click behavior and Google Sheets conversion require separate checks.

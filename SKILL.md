@@ -44,8 +44,40 @@ Inspect first, then write an explicit `run.json`. The agent may accommodate colu
 - Preserve full source Findings/Instruction, including sample-only conclusions and limitations. Existing template links/formulas in data cells cause a stop rather than being overwritten. No grand total of unrelated issue types.
 - Count **recorded problem detail rows**, not generic populated rows, template examples, passed-check explanations, unique defects, images or pages. Human/NA/unknown checks have no confirmed numeric issue count. A passed source plus no issue records is reported as source-passed / zero recorded details, not independently verified zero defects. Reconcile explicit `N issue row(s)` claims to input details.
 - Reuse native detail worksheets and headers. Support registered combined layouts and the current content producer's X-only split sheets. Route numeric split names by their validated child ID and the exact source alias 18. Descriptions - Missing to 18.1. Cross-check every supplied internal ID and reject overlapping combined/split sources. Require complete Checklist coverage and nonempty detail evidence for X results. For registered content layouts and the pagination_audit, hreflang_audit and robots_meta_tags_audit conditional-detail layouts, absent non-failure detail tabs are valid and recorded as omitted by producer contract. Pagination and hreflang producers omit their combined detail sheet when no check is X. The robots meta tags producer always supplies Checklist IDs 12.1–12.3 and omits 12. Robots meta tags when no check is ✖. Its normalized results are ✔, ✖ and Human check; 12.2 cannot be ✖. Each confirmed failure requires nonempty, correctly identified URL evidence and a fix. Human check remains manual review without a confirmed numeric issue count. Follow the topic-specific schema in references/mapping.md, including its dated status header and single-URL rows. Do not extend conditional omission to other topics. Preserve manual-review results and reasons; absence never converts them to a pass. Fill only existing destination schema fields. Retain unmapped fields, complete original values and provenance in the validation sidecar without adding visible columns.
-- Preserve template notes and put imports below them. Do not add summary blocks, Source columns, extra headers or explanatory rows. Main G jumps to the first mapped detail cell for that subitem, or the existing header when it has no rows. Rebuild G and populated detail A1 as native internal links even if stale links or HYPERLINK formulas already exist there. A1 returns to the theme's first Checklist row. Preserve other formula/data cells. Record exact navigation targets and verify them after reopening. Single-URL values written into existing fields are clickable. Preserve registered newline-separated sitemap URL cells verbatim, validate every entry and retain the parsed list in the sidecar. Excel cannot provide multiple native hyperlink targets in one cell; leave these cells as wrapped text and report this limitation. Never create a hyperlink from a sitemap finding label or from an entire multiline value. `asset_hosts` authorizes resource Destinations only, not foreign page Sources.
+- Preserve template notes and put imports below them. Do not add summary blocks, Source columns, extra headers or explanatory rows. Apply the Internal navigation generation and acceptance section below after all data writes. Single-URL values written into existing fields are clickable. Preserve registered newline-separated sitemap URL cells verbatim, validate every entry and retain the parsed list in the sidecar. Excel cannot provide multiple native hyperlink targets in one cell; leave these cells as wrapped text and report this limitation. Never create a hyperlink from a sitemap finding label or from an entire multiline value. `asset_hosts` authorizes resource Destinations only, not foreign page Sources.
 - Apart from the explicitly requested main-sheet rename above, never rename/delete sheets, insert/delete rows/columns or copy sheets into a new workbook on the assumption that links will survive. Missing destination sheets require an explicit profile/template update and verification. Excel sheet names cannot exceed 31 characters; reject overlength names rather than rely on application warnings.
+
+## Internal navigation generation and acceptance
+
+After data writes, the main-sheet rename and detail placement are complete,
+rebuild controlled navigation in one final pass. Map check IDs to validated
+output locations; never reuse source-workbook or template navigation addresses,
+or guess destinations from worksheet order or approximate names.
+
+For in-scope Checklist G cells and corresponding detail A1 cells, remove old
+hyperlinks and navigation HYPERLINK formulas, then write native Excel internal
+links with correctly escaped sheet names. Controlled navigation must not contain
+source file paths, external workbook references or Google gid/heading anchors.
+
+A supplied check links to its first actual output detail cell, or its validated
+existing table header when it has no detail rows. A check without a supplied
+report has its G link cleared and displays `Not checked`. Each participating
+detail A1 returns to the first Checklist row mapped to that sheet. Preserve
+excluded GSC series 7 and record it separately as unverified navigation scope.
+
+Reopen the final XLSX and validate complete expected navigation coverage,
+existing nonempty targets, the correct check-to-detail relationship and return
+links. Derive expected navigation from check identities and output records,
+not by enumerating hyperlinks that happened to be written. Missing, misrouted,
+external or Google-anchor controlled links block delivery with cell-specific
+errors. Preserve and report out-of-scope template link problems separately;
+never claim that every workbook link passed.
+
+The matching validation JSON records each navigation source, expected target,
+actual target, result and exclusions. Structural validation and native Excel
+click testing are separate results; explicitly state when click testing was
+not performed. Native XLSX validation does not certify conversion to Google
+Sheets or another viewer. Keep versioned outputs and never overwrite inputs.
 
 ## Deliver and validate
 
@@ -57,7 +89,7 @@ Run the full offline test suite when changing helpers or profiles:
 python -m unittest discover -s tests -v
 ```
 
-Before delivery, inspect populated worksheets at normal scale using a spreadsheet renderer or native Excel when available. Inspect status/Findings/instructions, split detail routing, links and representative counts. Report limitations honestly: structural checks do not prove Excel recalculation, clickable UI behavior or macOS execution. The supplied template already has Summary `#REF!`/missing-sheet references, Google-export placeholder formulas and Google heading anchors. Preserve and report these; do not invent scores to repair them. If the user requires an entirely error-free workbook, resolve that template repair scope before claiming it.
+Before delivery, inspect populated worksheets at normal scale using a spreadsheet renderer or native Excel when available. Inspect status/Findings/instructions, split detail routing, links and representative counts. Report limitations honestly: structural checks do not prove Excel recalculation, clickable UI behavior or macOS execution. The supplied template already has Summary `#REF!`/missing-sheet references, Google-export placeholder formulas and Google heading anchors. Preserve and report issues outside controlled navigation; rebuild controlled navigation and block delivery on its failures as specified below. Do not invent scores to repair Summary formulas. If the user requires an entirely error-free workbook, resolve that template repair scope before claiming it.
 
 Return the final workbook location, included/excluded reports, verification outcome and material warnings. This development repository is not evidence of a globally installed skill. Dispatch final archival to the designated Google Drive Upload Agent as specified below; that agent owns authentication and upload operations.
 

@@ -58,6 +58,7 @@ def diagnostics(w):
                         issues.append(f'{s.title}!{c.coordinate}: Google-export placeholder formula, native recalculation unverified')
                 if c.hyperlink and c.hyperlink.location and c.hyperlink.location.startswith(('heading=','gid=')):
                     issues.append(f'{s.title}!{c.coordinate}: inherited Google anchor {c.hyperlink.location}, not an Excel cell target')
+    validate_links(w,warnings=issues)
     return issues
 
 
@@ -77,7 +78,7 @@ def internal_target(location):
     return name,cell
 
 
-def validate_links(w):
+def validate_links(w,warnings=None):
     count=0
     for s in w:
         for row in s:
@@ -92,12 +93,16 @@ def validate_links(w):
                     m=re.match(r'=HYPERLINK\("(#[^"]+)"',c.value,re.I)
                     if m:locations.append(m[1])
                 for location in locations:
-                    target=internal_target(location)
-                    if target:
-                        name,cell=target
-                        if name not in w.sheetnames:
-                            raise ValueError(f'internal link references missing sheet: {s.title}!{c.coordinate} -> {name}')
-                        count+=1
+                    try:
+                        target=internal_target(location)
+                        if target:
+                            name,cell=target
+                            if name not in w.sheetnames:
+                                raise ValueError(f'internal link references missing sheet: {name}')
+                            count+=1
+                    except ValueError as exc:
+                        if warnings is None:raise
+                        warnings.append(f'{s.title}!{c.coordinate}: {exc}')
     return count
 
 
@@ -120,17 +125,69 @@ def put(ws,row,col,value,touched,url=False):
 
 def navigation(c,sheet,cell):
     name=sheet.replace("'","''")
+    c.hyperlink=None
     c.hyperlink=Hyperlink(ref=c.coordinate,location=f"'{name}'!{cell}")
 
 
 def validate_navigation(w,links):
     for name,coord,sheet,cell in links:
         source=w[name][coord]
-        if (not source.hyperlink or source.hyperlink.target or
+        if (source.data_type=='f' or not source.hyperlink or source.hyperlink.target or
                 internal_target(source.hyperlink.location or '')!=(sheet,cell)):
             raise ValueError(f'navigation target mismatch: {name}!{coord}')
         if sheet not in w.sheetnames or w[sheet][cell].value is None:
             raise ValueError(f'navigation target missing or empty: {sheet}!{cell}')
+
+
+def expected_navigation(w,main_name,checks,missing):
+    """Derive coverage from check identities and output records, never existing links."""
+    rows=target_rows(w[main_name])
+    links=[]
+    returns=defaultdict(list)
+    for ident,check in checks.items():
+        sheet,cell=check['detail_target']
+        details=check['details']
+        if details:
+            first=details[0]
+            if (first['source_check']!=ident or first['output_sheet']!=sheet or
+                    cell!=first['output_cells'][0]):
+                raise ValueError(f'navigation evidence mismatch: {ident}')
+        links.append([main_name,f'G{rows[ident]}',sheet,cell])
+        returns[sheet].append(rows[ident])
+    links.extend([sheet,'A1',main_name,f'B{min(rs)}'] for sheet,rs in returns.items())
+    disabled=[[main_name,f'G{rows[ident]}'] for ident in missing]
+    return links,disabled
+
+
+def rebuild_navigation(w,links,disabled,touched):
+    for name,coord,sheet,cell in links:
+        c=w[name][coord]
+        if c.data_type=='f' or c.value is None:
+            c.value='Implementation Checklist' if coord=='A1' else sheet
+        navigation(c,sheet,cell)
+        touched.add((name,coord))
+    for name,coord in disabled:
+        c=w[name][coord]
+        c.hyperlink=None
+        c.value='Not checked'
+        touched.add((name,coord))
+
+
+def validate_disabled_navigation(w,disabled):
+    for name,coord in disabled:
+        c=w[name][coord]
+        if c.hyperlink or c.data_type=='f' or c.value!='Not checked':
+            raise ValueError(f'missing-report navigation not cleared: {name}!{coord}')
+
+
+def navigation_results(w,links,disabled):
+    validate_navigation(w,links)
+    validate_disabled_navigation(w,disabled)
+    return ([{'source':[name,coord],'expected':[sheet,cell],
+              'actual':list(internal_target(w[name][coord].hyperlink.location)),
+              'result':'passed'} for name,coord,sheet,cell in links] +
+            [{'source':[name,coord],'expected':None,'actual':None,
+              'result':'disabled: missing report'} for name,coord in disabled])
 
 
 def evidence_label(check):
@@ -292,15 +349,10 @@ def write_details(w,run,touched):
                 detail_records[check['id']].append({'source_file':check['source_file'],'source_check':check['id'],'source_sheet':detail['source_sheet'],'source_row':detail['source_row'],'source_values':detail['values'],'identity_fields':detail.get('identity_fields',[]),'validated_urls':detail.get('validated_urls',{}),'output_sheet':name,'output_row':rownum,'output_cells':output_cells})
                 fit_row(ws,rownum)
                 rownum+=1
-        # Rebuild controlled navigation even if a template link/formula already exists.
-        if ws['A1'].data_type=='f' or ws['A1'].value is None:
-            ws['A1']='Implementation Checklist'
-        touched.add((name,'A1'))
-        navigation(ws['A1'],main_name,f'B{min(main_rows[c["id"]] for c in checks)}')
     return detail_locations,evidence_cells,detail_records
 
 
-def validate_output(path,original,touched,expected,evidence_cells,template_warnings,write_manifest,navigation_links):
+def validate_output(path,original,touched,expected,evidence_cells,template_warnings,write_manifest,navigation_links,disabled_navigation):
     w=openpyxl.load_workbook(path,data_only=False)
     if w.sheetnames!=list(original):raise ValueError('template worksheet order/names changed')
     if expected and w.active.title!=expected[0][0]:raise ValueError('output does not open on main Checklist')
@@ -325,8 +377,9 @@ def validate_output(path,original,touched,expected,evidence_cells,template_warni
             raise ValueError(f'website URL hyperlink missing: {name}!{coord}')
     new_warnings=set(diagnostics(w))-set(template_warnings)
     if new_warnings:raise ValueError(f'new formula/link errors: {sorted(new_warnings)}')
-    count=validate_links(w)
+    count=validate_links(w,warnings=[])
     validate_navigation(w,navigation_links)
+    validate_disabled_navigation(w,disabled_navigation)
     w.close()
     return count
 
@@ -376,39 +429,41 @@ def build(manifest_path):
                 c=put(main,r,col,value,touched)
                 if col in {5,6}:c.alignment=copy(c.alignment);c.alignment=Alignment(horizontal=c.alignment.horizontal,vertical='top',wrap_text=True)
                 expected.append([main_name,c.coordinate,value])
-            if check:
-                sheet,cell=locations[ident]
-                c=main.cell(r,7)
-                if c.data_type=='f':c.value=sheet
-                if c.value is None:put(main,r,7,sheet,touched)
-                touched.add((main_name,c.coordinate));navigation(c,sheet,cell)
             fit_row(main,r,max(60,main.row_dimensions[r].height or 0))
     absent=set(run['checks'])-set(rows)
     if absent:raise ValueError(f'checks missing from template: {sorted(absent)}')
+    navigation_checks={ident:{'detail_target':locations[ident],'details':detail_records[ident]}
+                       for ident in run['checks']}
+    navigation_links,disabled_navigation=expected_navigation(w,main_name,navigation_checks,missing)
+    rebuild_navigation(w,navigation_links,disabled_navigation,touched)
     w.active=w.sheetnames.index(main_name)
     if not w.views:w.views=[BookView(activeTab=w.sheetnames.index(main_name))]
     fd,tmp=tempfile.mkstemp(prefix='.consolidating-',suffix='.xlsx',dir=run['folder']);os.close(fd)
     temp_path=Path(tmp)
     write_manifest=[[name,coord,w[name][coord].value,link_signature(w[name][coord])] for name,coord in sorted(touched)]
-    navigation_links=[]
-    for name,coord in sorted(touched):
-        h=w[name][coord].hyperlink
-        if h and h.location and not h.target:
-            target=internal_target(h.location)
-            if target:navigation_links.append([name,coord,*target])
     try:
         w.save(temp_path);w.close()
-        link_count=validate_output(temp_path,original,touched,expected,evidence_cells,warnings,write_manifest,navigation_links)
+        link_count=validate_output(temp_path,original,touched,expected,evidence_cells,warnings,write_manifest,navigation_links,disabled_navigation)
         for source in run['sources']:
             if sha(Path(source['path']).read_bytes())!=source['sha256']:raise ValueError('source changed during build')
         for p,digest in [(run['template'],run['template_sha256']),(Path(run['manifest_path']),run['manifest_sha256']),(Path(run['profile_path']),run['profile_sha256'])]:
             if sha(p.read_bytes())!=digest:raise ValueError(f'configuration changed during build: {p}')
         report={'schema_version':1,'run_id':m['run_id'],'company':m['company'],'site_hosts':m['site_hosts'],'output_date':m['output_date'],'created_utc':datetime.now(timezone.utc).isoformat(),'output_sha256':sha(temp_path.read_bytes()),'template_sha256':run['template_sha256'],'manifest_sha256':run['manifest_sha256'],'profile_sha256':run['profile_sha256'],'sources':run['sources'],'missing_checks':missing,'checks':{i:{'status':c['status'],'raw_status':c['raw_status'],'recorded_detail_rows':c['detail_count'],'source_file':c['source_file'],'detail_target':locations[i]} for i,c in run['checks'].items()},'validated_internal_links':link_count,'validated_website_links':len(evidence_cells),'template_warnings':warnings,'input_warnings':run['warnings'],'native_excel_recalculation':'not performed'}
-        report['publication_method']=publish_no_replace(temp_path,output)
         report['navigation_links']=navigation_links
+        report['schema_version']=2
+        report['navigation_main_sheet']=main_name
+        report['disabled_navigation']=disabled_navigation
+        report['navigation_exclusions']={'gsc_checks':[i for i in rows if i.startswith('7.')],
+                                        'other_checks':[i for i in rows if i not in navigation_checks and i not in missing and not i.startswith('7.')],
+                                        'other_template_navigation':'preserved; outside controlled navigation scope'}
+        reopened=openpyxl.load_workbook(temp_path,data_only=False)
+        try:report['navigation_results']=navigation_results(reopened,navigation_links,disabled_navigation)
+        finally:reopened.close()
+        report['native_excel_click_test']='not performed'
         for ident,check in run['checks'].items():
             report['checks'][ident].update({'source_schema':check['source_schema'],'detail_table_state':check['detail_table_state']})
             report['checks'][ident].update({'detail_target':locations[ident],'details':detail_records[ident],'source_sheet':check['source_sheet'],'source_row':check['source_row'],'source_date':check['source_date'],'source_check_name':check['source_check_name'],'findings':check['findings'],'instruction':check['instruction'],'extra_checklist':check['extra_checklist']})
+        report['publication_method']=publish_no_replace(temp_path,output)
         try:
             with sidecar.open('x',encoding='utf-8') as f:json.dump(report,f,ensure_ascii=False,indent=2)
         except Exception:
@@ -424,7 +479,19 @@ def verify(path):
     report=json.loads(path.with_suffix('.validation.json').read_text(encoding='utf-8'))
     if sha(path.read_bytes())!=report['output_sha256']:raise ValueError('output hash changed since validation')
     w=openpyxl.load_workbook(path,data_only=False)
-    links=validate_links(w)
-    validate_navigation(w,report.get('navigation_links',[]))
+    links=validate_links(w,warnings=[] if report.get('schema_version',1)>=2 else None)
+    if report.get('schema_version',1)>=2:
+        main_name=report['navigation_main_sheet']
+        rows=target_rows(w[main_name])
+        declared=set(report['checks'])|set(report['missing_checks'])|set(report['navigation_exclusions']['gsc_checks'])|set(report['navigation_exclusions']['other_checks'])
+        if set(rows)-declared:
+            raise ValueError('navigation coverage missing Checklist check IDs')
+        links_expected,disabled=expected_navigation(w,main_name,report['checks'],report['missing_checks'])
+        if links_expected!=report['navigation_links'] or disabled!=report['disabled_navigation']:
+            raise ValueError('navigation coverage mismatch')
+        if navigation_results(w,links_expected,disabled)!=report['navigation_results']:
+            raise ValueError('navigation results mismatch')
+    else:
+        validate_navigation(w,report.get('navigation_links',[]))
     w.close()
     return {'output':str(path),'sha256':report['output_sha256'],'checks':len(report['checks']),'internal_links':links,'website_links':report['validated_website_links'],'template_warning_count':len(report['template_warnings'])}
