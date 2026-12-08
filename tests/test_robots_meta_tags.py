@@ -142,7 +142,7 @@ class RobotsMetaTests(unittest.TestCase):
         for status in ('-','NA','Human check'):self.assertEqual(evidence_label({'status':status,'detail_count':2}),'Issue count unconfirmed; 2 detail row(s) supplied.')
         self.assertEqual(evidence_label({'status':'✔','detail_count':0}),'Source check passed; 0 problem detail rows recorded (not independently verified).');self.assertEqual(evidence_label({'status':'✖','detail_count':2}),'2 problem detail row(s) recorded (not a count of unique issues).')
     def test_43_checks_mixed_dates(self):
-        profile=json.loads((ROOT/'scripts/profiles.json').read_text());self.assertEqual(sum(len(t['ids']) for t in profile['topics'].values()),43);shutil.copy2(ROOT/'assets/Onsite Checklist - TEMPLATE.xlsx',self.template);self.report();sources=copy.deepcopy(self.m['sources'])
+        profile=json.loads((ROOT/'scripts/profiles.json').read_text());profile['topics'].pop('technical_audit');self.assertEqual(sum(len(t['ids']) for t in profile['topics'].values()),43);shutil.copy2(ROOT/'assets/Onsite Checklist - TEMPLATE.xlsx',self.template);self.report();sources=copy.deepcopy(self.m['sources'])
         for name,t in profile['topics'].items():
             if name==TOPIC:continue
             date='2026-10-13';p=self.folder/f'{t["ids"][0]}-{t["ids"][-1]}_Example Co_{t["aliases"][0]}_{date}.xlsx'

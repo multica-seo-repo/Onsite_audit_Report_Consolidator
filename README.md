@@ -38,3 +38,9 @@ python -m unittest discover -s tests -v
 ## Large image delivery
 
 See [image evidence contract](references/image-evidence.md). Compact previews retain complete verified evidence in independently readable ZIP attachments.
+
+## Technical report consolidation (26–28)
+
+Use the exact relative source file `26-28 {company}_technical_audit_{YYYY-MM-DD}.xlsx`, topic `technical_audit`, and the source audit date in the consolidation manifest. Use the same company string as site.name. For a partial source supply its exact list of stable keys in sources[].checks. The range denotes the module family. The workbook carries check_key in Checklist and details; older files are recognized by original Item No. plus the exact English check name. Report mismatches without guessing. Keep findings.json, manifest.json and run-status.json in the source run directory. Only explicitly listed workbooks enter consolidation.
+
+Both 27.1 findings share one destination row with their separate source narratives and statuses. A lone 27.1 component is partial. Preserve observations, all three manual checks and local Lighthouse labelling. Template 27.4 is not independently checked; 28.3 documents the local Lighthouse substitution. Series 7 remains excluded. Preserve source rows and unmapped evidence fields in the validation JSON.

@@ -1,0 +1,77 @@
+{
+  "hierarchy": [
+    "26.1",
+    "URL hierarchy and keywords",
+    "26.1"
+  ],
+  "question": [
+    "26.2",
+    "Question marks in URLs",
+    "26.2"
+  ],
+  "underscore": [
+    "26.3",
+    "Underscore separators",
+    "26.3"
+  ],
+  "uppercase": [
+    "26.4",
+    "Uppercase paths",
+    "26.4"
+  ],
+  "slashes": [
+    "26.5",
+    "Repeated path slashes",
+    "26.5"
+  ],
+  "trailing": [
+    "26",
+    "Trailing slash consistency",
+    "26.6"
+  ],
+  "broken": [
+    "27.1",
+    "404 responses and broken links",
+    "27.1"
+  ],
+  "soft": [
+    "27.1",
+    "Suspected soft 404",
+    "27.1"
+  ],
+  "server": [
+    "27.2",
+    "Server errors",
+    "27.2"
+  ],
+  "redirect": [
+    "27.3",
+    "Temporary redirects",
+    "27.3"
+  ],
+  "custom404": [
+    "27.5",
+    "Custom 404, CTA and category links",
+    "27.5"
+  ],
+  "lighthouse": [
+    "28",
+    "Lighthouse Mobile Performance",
+    "28.1"
+  ],
+  "thirdparty": [
+    "28",
+    "GTmetrix or Pingdom",
+    "28.2"
+  ],
+  "cwv": [
+    "28.4",
+    "Core Web Vitals (GSC Groups)",
+    "28.4"
+  ],
+  "wordpress": [
+    "28",
+    "WordPress speed audit decision",
+    "28.5"
+  ]
+}

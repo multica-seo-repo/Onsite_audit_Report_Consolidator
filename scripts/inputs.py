@@ -180,6 +180,14 @@ def read_run(manifest_path):
         topic = profile['topics'][topic_name]
         reader = topic.get('reader', {})
         robots_meta = reader.get('schema') == 'robots-meta-tags-conditional-v1'
+        if topic_name == 'technical_audit':
+            from technical import read_technical
+            p = relative_file(folder, src['file'])
+            if p in seen_files:
+                raise ValueError(f'duplicate input file: {p.name}')
+            seen_files.add(p)
+            read_technical(p, src, m, checks, sources, warnings)
+            continue
         ids = src.get('checks', topic['ids'])
         if not isinstance(ids,list) or any(str(i).startswith('7.') for i in ids):
             raise ValueError('invalid check list; GSC series 7 is excluded')

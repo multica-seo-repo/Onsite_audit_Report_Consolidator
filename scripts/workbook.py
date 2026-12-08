@@ -193,6 +193,8 @@ def navigation_results(w,links,disabled):
 
 def evidence_label(check):
     n = check['detail_count']
+    if check.get('topic') == 'technical_audit':
+        return f'{n} technical evidence row(s) recorded.'
     if check.get('image_evidence'):
         e=check['image_evidence']
         return (f"{n} reference rows in verified evidence; {e['displayed_rows']} preview rows displayed; "
@@ -413,6 +415,9 @@ def build(manifest_path):
     expected=[]
     missing=[]
     mapped_ids=set(i for topic in run['profile']['topics'].values() for i in topic['ids'])
+    technical_selected = any(c['topic']=='technical_audit' for c in run['checks'].values())
+    if technical_selected:
+        mapped_ids.update({'27.4', '28.3'})
     status_cells=set()
     for validation in main.data_validations.dataValidation:
         if validation.type=='list' and all(x in str(validation.formula1) for x in ['✔','✖','NA','-']):
@@ -429,6 +434,10 @@ def build(manifest_path):
                 values=[check['status'],findings,check['instruction']]
             else:
                 values=['-','Not checked: no report was supplied for this check.','']
+                if technical_selected and ident=='27.4':
+                    values[1]='Not covered independently; temporary redirects are reviewed under 27.3.'
+                if technical_selected and ident=='28.3':
+                    values[1]='Not covered: the technical module uses local Lighthouse mobile simulation.'
                 missing.append(ident)
             for col,value in zip([4,5,6],values):
                 c=put(main,r,col,value,touched)

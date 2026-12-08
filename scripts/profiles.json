@@ -364,6 +364,48 @@
           "URLs": "address"
         }
       }
+    },
+    "technical_audit": {
+      "ids": [
+        "26.1",
+        "26.2",
+        "26.3",
+        "26.4",
+        "26.5",
+        "26.6",
+        "27.1",
+        "27.2",
+        "27.3",
+        "27.5",
+        "28.1",
+        "28.2",
+        "28.4",
+        "28.5"
+      ],
+      "targets": {
+        "26.1": "26.1 URL best practices",
+        "26.2": "26.2 Parameters",
+        "26.3": "26.3 Underscores",
+        "26.4": "26.4 Uppercase",
+        "26.5": "26.5 Multiple Slashes",
+        "26.6": "26.1 URL best practices",
+        "27.1": "27.1 404s",
+        "27.2": "27.2 5xx",
+        "27.3": "27.3 302s",
+        "27.5": "27.5 Competitor 404s",
+        "28.1": "28. Page speed",
+        "28.2": "28. Page speed",
+        "28.4": "28.4 CWV",
+        "28.5": "28. Page speed"
+      },
+      "reader": {
+        "field_overrides": {
+          "Address GSC / SF": "address",
+          "Initial Redirect URL": "address",
+          "Example URL": "address",
+          "Source": "source_reference"
+        }
+      }
     }
   },
   "field_aliases": {
