@@ -40,7 +40,7 @@ Inspect first, then write an explicit `run.json`. The agent may accommodate colu
 ## Preserve results and traceability
 
 - Match by check ID, corroborated by filename topic/company/date, workbook columns and detail identifiers. Never identify a batch using date alone. Legacy names need per-source `legacy_name: true`; a conflicting modern prefix still fails.
-- The supplied template main sheet is `SEO Implementation Checklist`; the output main sheet is `(auto) SEO Checklist`. Rename only the output copy and rewrite its return links, formula references and named references. D = status, E = Findings, F = Instruction, G = detail navigation. Use `✔ / ✖ / NA / - / Human check`. Normalize source `√ / X`; preserve manual-review results as `Human check` (including source spelling `Human Check`), retain raw spelling and reasons in provenance. Extend onsite status dropdowns to allow `Human check`; preserve excluded GSC cells' original dropdown. Missing reports use `-` and `Not checked` in Findings. **An explicit X remains ✖ even when its Findings describes incomplete evidence.** Consolidation does not redo the audit.
+- The supplied template main sheet is `SEO Implementation Checklist`; the output main sheet is `(auto) SEO Checklist`. Rename only the output copy and rewrite its return links, formula references and named references. D = status, E = Findings, F = Instruction, G = detail navigation. Display `✔ / ✖ / NA / - / Double check`. Normalize source `√ / X`; preserve manual-review results as `Human check` (including source spelling `Human Check`), retain raw spelling and reasons in provenance. Use Double check in Checklist status dropdowns. Missing reports use `-` and `Not checked` in Findings. **An explicit X remains ✖ even when its Findings describes incomplete evidence.** Consolidation does not redo the audit.
 - Preserve full source Findings/Instruction, including sample-only conclusions and limitations. Existing template links/formulas in data cells cause a stop rather than being overwritten. No grand total of unrelated issue types.
 - Count **recorded problem detail rows**, not generic populated rows, template examples, passed-check explanations, unique defects, images or pages. Human/NA/unknown checks have no confirmed numeric issue count. A passed source plus no issue records is reported as source-passed / zero recorded details, not independently verified zero defects. Reconcile explicit `N issue row(s)` claims to input details.
 - Reuse native detail worksheets and headers. Support registered combined layouts and the current content producer's X-only split sheets. Route numeric split names by their validated child ID and the exact source alias 18. Descriptions - Missing to 18.1. Cross-check every supplied internal ID and reject overlapping combined/split sources. Require complete Checklist coverage and nonempty detail evidence for X results. For registered content layouts and the pagination_audit, hreflang_audit and robots_meta_tags_audit conditional-detail layouts, absent non-failure detail tabs are valid and recorded as omitted by producer contract. Pagination and hreflang producers omit their combined detail sheet when no check is X. The robots meta tags producer always supplies Checklist IDs 12.1–12.3 and omits 12. Robots meta tags when no check is ✖. Its normalized results are ✔, ✖ and Human check; 12.2 cannot be ✖. Each confirmed failure requires nonempty, correctly identified URL evidence and a fix. Human check remains manual review without a confirmed numeric issue count. Follow the topic-specific schema in references/mapping.md, including its dated status header and single-URL rows. Do not extend conditional omission to other topics. Preserve manual-review results and reasons; absence never converts them to a pass. Fill only existing destination schema fields. Retain unmapped fields, complete original values and provenance in the validation sidecar without adding visible columns.
@@ -51,7 +51,7 @@ Inspect first, then write an explicit `run.json`. The agent may accommodate colu
 
 After data writes, the main-sheet rename and detail placement are complete,
 rebuild controlled navigation in one final pass. Map check IDs to validated
-output locations; never reuse source-workbook or template navigation addresses,
+output locations; resolve existing template destinations and validated ranges; never reuse source-workbook addresses,
 or guess destinations from worksheet order or approximate names.
 
 For in-scope Checklist G cells and corresponding detail A1 cells, remove old
@@ -60,10 +60,8 @@ links with correctly escaped sheet names. Controlled navigation must not contain
 source file paths, external workbook references or Google gid/heading anchors.
 
 A supplied check links to its first actual output detail cell, or its validated
-existing table header when it has no detail rows. A check without a supplied
-report has its G link cleared and displays `Not checked`. Each participating
-detail A1 returns to the first Checklist row mapped to that sheet. Preserve
-excluded GSC series 7 and record it separately as unverified navigation scope.
+existing table header when it has no detail rows. An unchecked row with a verified subpage links to its header (or verified existing range). G displays the actual tab name. Record unresolved rows and cells in validation JSON. Each participating
+detail A1 returns to the first Checklist row mapped to that sheet. Resolve section 7 and 8 navigation even when audit evidence is absent.
 
 Reopen the final XLSX and validate complete expected navigation coverage,
 existing nonempty targets, the correct check-to-detail relationship and return

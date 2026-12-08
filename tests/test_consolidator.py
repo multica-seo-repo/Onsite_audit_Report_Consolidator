@@ -371,13 +371,13 @@ class ConsolidationTests(unittest.TestCase):
         dv=DataValidation(type='list',formula1='"✔,✖,NA,-"');s.add_data_validation(dv);dv.add('D2:D18');w.save(self.template)
         self.report(statuses={'11.3':'Human Check'})
         out=self.build();w=openpyxl.load_workbook(out);s=w[OUTPUT_MAIN]
-        self.assertEqual(s['D8'].value,'Human check')
+        self.assertEqual(s['D8'].value,'Double check')
         self.assertEqual(s['D3'].value,'-')
         self.assertIn('Not checked',s['E3'].value)
         self.assertIn('Issue count unconfirmed',s['E8'].value)
         human_rules=[v for v in s.data_validations.dataValidation if 'D8' in v.sqref]
         self.assertEqual(len(human_rules),1)
-        self.assertIn('Human check',human_rules[0].formula1)
+        self.assertIn('Double check',human_rules[0].formula1)
         gsc_rules=[v for v in s.data_validations.dataValidation if 'D2' in v.sqref]
         self.assertEqual(len(gsc_rules),1)
         self.assertNotIn('Human check',gsc_rules[0].formula1)

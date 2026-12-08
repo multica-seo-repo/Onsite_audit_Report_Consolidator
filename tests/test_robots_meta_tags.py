@@ -126,7 +126,7 @@ class RobotsMetaTests(unittest.TestCase):
                         except ValueError:pass
                     if original:self.assertEqual([rows[i] for i in IDS],[77,78,79])
                     for ident in IDS:
-                        r=rows[ident];c=side['checks'][ident];self.assertEqual(main.cell(r,4).value,c['status']);self.assertEqual(main.cell(r,6).value,'Original instruction');self.assertIn('[Consolidation]',main.cell(r,5).value);self.assertIn('原始證據',main.cell(r,5).value);self.assertEqual(internal_target(main.cell(r,7).hyperlink.location),tuple(c['detail_target']))
+                        r=rows[ident];c=side['checks'][ident];self.assertEqual(main.cell(r,4).value,'Double check' if c['status']=='Human check' else c['status']);self.assertEqual(main.cell(r,6).value,'Original instruction');self.assertIn('[Consolidation]',main.cell(r,5).value);self.assertIn('原始證據',main.cell(r,5).value);self.assertEqual(internal_target(main.cell(r,7).hyperlink.location),tuple(c['detail_target']))
                         if not c['details']:self.assertEqual(c['detail_target'],[SHEET,'A3'])
                         else:
                             d=c['details'][0];self.assertEqual(d['source_values']['How to Fix'],'Exact per-issue fix');self.assertEqual(d['source_values'][DATED],'Pending implementation');rr=d['output_row'];self.assertEqual(w[SHEET].cell(rr,1).value,'https://www.example.com/a');self.assertEqual(w[SHEET].cell(rr,2).value,ident+' Confirmed issue');self.assertIsNone(w[SHEET].cell(rr,3).value);self.assertEqual(w[SHEET].cell(rr,1).hyperlink.target,'https://www.example.com/a')

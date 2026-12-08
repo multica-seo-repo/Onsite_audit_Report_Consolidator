@@ -140,7 +140,7 @@ def validate_navigation(w,links):
             raise ValueError(f'navigation target missing or empty: {sheet}!{cell}')
 
 
-def expected_navigation(w,main_name,checks,missing):
+def expected_navigation(w,main_name,checks,missing,fallback=None):
     """Derive coverage from check identities and output records, never existing links."""
     rows=target_rows(w[main_name])
     links=[]
@@ -155,17 +155,77 @@ def expected_navigation(w,main_name,checks,missing):
                 raise ValueError(f'navigation evidence mismatch: {ident}')
         links.append([main_name,f'G{rows[ident]}',sheet,cell])
         returns[sheet].append(rows[ident])
+    if fallback is not None:
+        for ident, (sheet, cell) in fallback.items():
+            if ident in checks or ident not in rows:
+                raise ValueError(f'invalid fallback navigation: {ident}')
+            links.append([main_name,f'G{rows[ident]}',sheet,cell])
+            returns[sheet].append(rows[ident])
     links.extend([sheet,'A1',main_name,f'B{min(rs)}'] for sheet,rs in returns.items())
-    disabled=[[main_name,f'G{rows[ident]}'] for ident in missing]
+    disabled=[[main_name,f'G{rows[ident]}'] for ident in missing if fallback is None or ident not in fallback]
     return links,disabled
+
+
+def template_navigation(w, main, rows, checks, profile):
+    """Resolve unchecked rows against original template labels and registered destinations."""
+    lookup = {title.casefold(): title for title in w.sheetnames}
+    mapped = {key: title for topic in profile['topics'].values() for key, title in topic['targets'].items()}
+    fallback, unresolved = {}, {}
+    for ident, row in rows.items():
+        if ident in checks or ident.endswith('.0'):
+            continue
+        source = main.cell(row, 7)
+        label = str(source.value or '').strip()
+        link = source.hyperlink
+        location = (link.location or link.target or '') if link else ''
+        legacy = re.search(r'(?:^|#)gid=\d+(?:&range=\$?([A-Z]+)\$?([1-9]\d*))?', location or label)
+        dest = lookup.get(label.casefold()) or mapped.get(ident)
+        cell = None
+        if location and (link.location or location.startswith('#')):
+            try:
+                native = internal_target(location)
+            except ValueError:
+                native = None
+            if native and native[0] in w.sheetnames and native[0] != main.title:
+                dest, cell = native
+                if cell == 'A1':
+                    cell = None
+        section = ident.split('.')[0]
+        if not dest:
+            exact = [s for s in w.sheetnames if re.match(re.escape(ident)+r'(?:\s|$)', s)]
+            group = [s for s in w.sheetnames if re.match(section+r'(?:\.\s|\s)', s)]
+            if len(exact)==1:
+                dest=exact[0]
+            elif len(group)==1 and (not label or legacy or label=='Not checked' or label.casefold().startswith(section+'.')):
+                dest=group[0]
+        if dest not in w.sheetnames:
+            unresolved[ident] = f'{main.title}!G{row}: no verified subpage'
+            continue
+        ws=w[dest]
+        if legacy and legacy[1]:
+            candidate=legacy[1]+legacy[2]
+            if len(legacy[1])<=3 and openpyxl.utils.column_index_from_string(legacy[1])<=16384 and int(legacy[2])<=1048576:
+                cell=candidate
+        if not cell or ws[cell].value is None:
+            header=4 if dest=='10. Robots.txt' else 3
+            cell=next((c.coordinate for c in ws[header] if c.value is not None),None)
+        if not cell:
+            cell=next((c.coordinate for line in ws for c in line if c.value is not None),None)
+        if cell:
+            fallback[ident]=[dest,cell]
+        else:
+            unresolved[ident]=f'{main.title}!G{row}: empty subpage {dest}'
+    return fallback,unresolved
 
 
 def rebuild_navigation(w,links,disabled,touched):
     for name,coord,sheet,cell in links:
         c=w[name][coord]
-        if c.data_type=='f' or c.value is None:
+        if coord!='A1' or c.data_type=='f' or c.value is None:
             c.value='Implementation Checklist' if coord=='A1' else sheet
         navigation(c,sheet,cell)
+        if coord!='A1':
+            font=copy(c.font); font.color='0563C1'; font.underline='single'; c.font=font
         touched.add((name,coord))
     for name,coord in disabled:
         c=w[name][coord]
@@ -240,27 +300,22 @@ def target_rows(main):
 
 
 def extend_human_validation(main,rows):
-    """Extend onsite status lists while preserving excluded GSC cells' original list."""
-    gsc_rows={r for ident,r in rows.items() if ident.startswith('7.')}
+    """Set the displayed manual-review option for Checklist column D."""
     for validation in list(main.data_validations.dataValidation):
         formula=str(validation.formula1 or '')
         if validation.type!='list' or not formula.startswith('"') or not all(x in formula for x in ['✔','✖','NA','-']):continue
         tokens=formula.strip('"').split(',')
-        if 'Human check' in tokens:continue
+        tokens=[token for token in tokens if token.strip().casefold() not in {'human check','double check'}]
         keep,extend=[],[]
         for area in validation.sqref.ranges:
             if not area.min_col<=4<=area.max_col:
                 keep.append(str(area));continue
             if area.min_col<4:keep.append(str(CellRange(min_col=area.min_col,max_col=3,min_row=area.min_row,max_row=area.max_row)))
             if area.max_col>4:keep.append(str(CellRange(min_col=5,max_col=area.max_col,min_row=area.min_row,max_row=area.max_row)))
-            start=area.min_row
-            for r in sorted(r for r in gsc_rows if area.min_row<=r<=area.max_row):
-                if start<r:extend.append(f'D{start}:D{r-1}')
-                keep.append(f'D{r}');start=r+1
-            if start<=area.max_row:extend.append(f'D{start}:D{area.max_row}')
+            extend.append(f'D{area.min_row}:D{area.max_row}')
         if not extend:continue
         updated=copy(validation);updated.sqref=' '.join(extend)
-        updated.formula1='"'+','.join(tokens+['Human check'])+'"'
+        updated.formula1='"'+','.join(tokens+['Double check'])+'"'
         if keep:validation.sqref=' '.join(keep)
         else:main.data_validations.dataValidation.remove(validation)
         main.add_data_validation(updated)
@@ -423,7 +478,11 @@ def build(manifest_path):
         if validation.type=='list' and all(x in str(validation.formula1) for x in ['✔','✖','NA','-']):
             status_cells.update(f'D{r}' for r in rows.values() if f'D{r}' in validation.sqref)
     for ident in rows:
-        if ident.startswith('7.'):continue
+        if ident.startswith('7.'):
+            existing=main.cell(rows[ident],4)
+            if str(existing.value).strip().casefold()=='human check':
+                put(main,rows[ident],4,'Double check',touched)
+            continue
         if ident in mapped_ids or f'D{rows[ident]}' in status_cells:
             if ident not in rows:continue
             r=rows[ident]
@@ -431,7 +490,7 @@ def build(manifest_path):
             if check:
                 findings=check['findings']+'\n[Consolidation] '+evidence_label(check)
                 if check['status']=='-':findings+=' Source status: '+check['raw_status']
-                values=[check['status'],findings,check['instruction']]
+                values=['Double check' if check['status']=='Human check' else check['status'],findings,check['instruction']]
             else:
                 values=['-','Not checked: no report was supplied for this check.','']
                 if technical_selected and ident=='27.4':
@@ -448,7 +507,9 @@ def build(manifest_path):
     if absent:raise ValueError(f'checks missing from template: {sorted(absent)}')
     navigation_checks={ident:{'detail_target':locations[ident],'details':detail_records[ident]}
                        for ident in run['checks']}
-    navigation_links,disabled_navigation=expected_navigation(w,main_name,navigation_checks,missing)
+    fallback,unresolved=template_navigation(w,main,rows,navigation_checks,run['profile'])
+    navigation_links,disabled_navigation=expected_navigation(w,main_name,navigation_checks,missing,fallback)
+    warnings.extend(unresolved.values())
     rebuild_navigation(w,navigation_links,disabled_navigation,touched)
     w.active=w.sheetnames.index(main_name)
     if not w.views:w.views=[BookView(activeTab=w.sheetnames.index(main_name))]
@@ -467,7 +528,9 @@ def build(manifest_path):
         report['delivery_files']=sorted({output.name,sidecar.name} | {e['manifest'] for e in report['image_evidence'].values()} | {f for e in report['image_evidence'].values() for f in e['files']})
         verify_image_evidence(run['folder'],report)
         report['navigation_links']=navigation_links
-        report['schema_version']=2
+        report['schema_version']=3
+        report['template_navigation']=fallback
+        report['unresolved_subpages']=unresolved
         report['navigation_main_sheet']=main_name
         report['disabled_navigation']=disabled_navigation
         report['navigation_exclusions']={'gsc_checks':[i for i in rows if i.startswith('7.')],
@@ -504,7 +567,11 @@ def verify(path):
         declared=set(report['checks'])|set(report['missing_checks'])|set(report['navigation_exclusions']['gsc_checks'])|set(report['navigation_exclusions']['other_checks'])
         if set(rows)-declared:
             raise ValueError('navigation coverage missing Checklist check IDs')
-        links_expected,disabled=expected_navigation(w,main_name,report['checks'],report['missing_checks'])
+        links_expected,disabled=expected_navigation(w,main_name,report['checks'],report['missing_checks'],report.get('template_navigation'))
+        if report.get('schema_version',1)>=3:
+            for name,coord,sheet,cell in links_expected:
+                if name==main_name and w[name][coord].value!=sheet:
+                    raise ValueError(f'navigation label mismatch: {name}!{coord}')
         if links_expected!=report['navigation_links'] or disabled!=report['disabled_navigation']:
             raise ValueError('navigation coverage mismatch')
         if navigation_results(w,links_expected,disabled)!=report['navigation_results']:

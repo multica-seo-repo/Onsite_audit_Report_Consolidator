@@ -143,7 +143,7 @@ class PortabilityTests(unittest.TestCase):
         self.assertEqual(output.parent, folder)
         w = openpyxl.load_workbook(output)
         self.assertEqual(w.active.title, '(auto) SEO Checklist')
-        self.assertEqual(w.active['D8'].value, 'Human check')
+        self.assertEqual(w.active['D8'].value, 'Double check')
         self.assertEqual(len(w['11. Sitemap']._images), 1)
         w.close()
         result = self.cli('verify', output)

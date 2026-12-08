@@ -29,8 +29,8 @@ class NavigationTests(unittest.TestCase):
         out=self.case.build()
         w=openpyxl.load_workbook(out);main=w[fixtures.OUTPUT_MAIN]
         for coord in ('G3','G4'):
-            self.assertEqual(main[coord].value,'Not checked')
-            self.assertIsNone(main[coord].hyperlink)
+            self.assertEqual(main[coord].value,'9. Implement HTTPS Protocol')
+            self.assertEqual(main[coord].hyperlink.location,"'9. Implement HTTPS Protocol'!A3")
         self.assertEqual(main['G2'].hyperlink.location,'gid=123')
         w.close()
         report=json.loads(out.with_suffix('.validation.json').read_text())

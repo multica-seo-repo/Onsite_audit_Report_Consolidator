@@ -2,7 +2,7 @@
 
 独立 Codex Skill，把明确指定的一次 onsite 审计 Excel 输出填入原 Checklist 模板，保留每个子项结果、Findings、Instruction、详情和导航。排除 GSC 第 7 系列；不负责审计、Drive 凭据、下载或上传。
 
-输出主表名为 `(auto) SEO Checklist`。`Human check` 独立保留并加入 onsite 下拉选项；未检查使用 `-`。主表重命名会同步更新引用及返回链接，GSC 的值和下拉选项保持原样。
+输出主表名为 `(auto) SEO Checklist`。人工复核显示为 `Double check` 并列入下拉选项；未检查使用 `-`。主表重命名会同步更新引用及返回链接，G 列以实际工作表名链接至明细或表头，覆盖未检查项和第 7、8 部分。
 
 详情表只填原模板已有 schema，不新增 Source 栏位或底部汇总块。额外字段及来源追踪保存在 `.validation.json`。主表链接跳到对应明细起始位置，没有明细时跳到表头；详情表顶部返回对应主表主题行。每次重建这些导航链接并验证准确目标。
 
