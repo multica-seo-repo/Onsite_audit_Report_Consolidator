@@ -253,6 +253,8 @@ def navigation_results(w,links,disabled):
 
 def evidence_label(check):
     n = check['detail_count']
+    if check.get('review_count'):
+        return f"{n - check['review_count']} confirmed; {check['review_count']} Double check."
     if check.get('topic') == 'technical_audit':
         return f'{n} technical evidence row(s) recorded.'
     if check.get('image_evidence'):
@@ -387,6 +389,12 @@ def write_details(w,run,touched):
                 choices=[f for f in all_fields if canonical(f,run['profile'],topic)==canonical(h,run['profile'],topic) and not canonical(h,run['profile'],topic).startswith('extra:')]
             if choices:
                 mapping[col]=choices[0]
+        for field in ('Review status', 'Review notes'):
+            if field in all_fields and field not in mapping.values():
+                col = max(headers) + 1
+                headers[col] = field
+                mapping[col] = field
+                put(ws,header_row,col,field,touched)
         occupied=[c.row for row in ws.iter_rows(min_row=header_row+1) for c in row if c.value is not None]
         start=max(occupied)+2 if occupied else header_row+1
         rownum=start

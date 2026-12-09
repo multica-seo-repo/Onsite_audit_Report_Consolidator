@@ -404,12 +404,14 @@ def read_run(manifest_path):
             c['detail_table_state'] = 'omitted by producer contract' if ident in missing_details else 'observed'
             count = len(c['details'])
             c['detail_count'] = compact[ident]['reference_rows'] if ident in compact else count
+            reviews = sum(d['values'].get('Review status') == 'Double check' for d in c['details']) if ident.split('.')[0] in {'17','18','19'} else 0
+            c['review_count'] = reviews
             if c['status']=='✔' and count:
                 raise ValueError(f'passed result with issue details: {ident}')
-            if c['status']=='✖' and not count:
+            if c['status']=='✖' and count == reviews:
                 raise ValueError(f'failed result without issue detail evidence: {ident}')
             claims = re.findall(r'(\d+)\s+issue\s+row(?:\(s\)|s)?(?=\s|[.,;:]|$)',c['findings'],flags=re.I)
-            if claims and any(int(x)!=c['detail_count'] for x in claims):
+            if claims and any(int(x)!=c['detail_count'] - reviews for x in claims):
                 raise ValueError(f'source issue row count mismatch: {ident}, details={count}, claims={claims}')
         if not identity_hosts:
             warnings.append(f'{src["file"]}: no structured URL records; site identity relies on declared company/run scope, not independently verified')
